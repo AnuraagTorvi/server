@@ -68,6 +68,7 @@ describe('SharesMixin.onSyncError', () => {
 			errors: {} as Record<string, string>,
 			open: false,
 			initialToken: 'initial-token',
+			initialSendPasswordByTalk: false,
 			$refs: {},
 		}
 	}
@@ -89,6 +90,23 @@ describe('SharesMixin.onSyncError', () => {
 
 		expect(ctx.share.token).toBe('initial-token')
 		expect(ctx.errors).toEqual({ token: 'Token already in use' })
+	})
+
+	it('keeps the stored video verification state when another property fails', () => {
+		const ctx = buildContext({ sendPasswordByTalk: false })
+
+		SharesMixin.methods.onSyncError.call(ctx, 'sendPasswordByTalk', 'Password is not secure')
+
+		expect(ctx.share.sendPasswordByTalk).toBe(false)
+		expect(ctx.errors).toEqual({ sendPasswordByTalk: 'Password is not secure' })
+	})
+
+	it('restores the stored video verification state when its change fails', () => {
+		const ctx = buildContext({ sendPasswordByTalk: true })
+
+		SharesMixin.methods.onSyncError.call(ctx, 'sendPasswordByTalk', 'Nextcloud Talk is not enabled')
+
+		expect(ctx.share.sendPasswordByTalk).toBe(false)
 	})
 })
 

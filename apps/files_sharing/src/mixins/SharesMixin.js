@@ -429,8 +429,7 @@ export default {
 				// show error
 					this.errors[property] = message
 
-					// Restore previous state
-					this.share.sendPasswordByTalk = !this.share.sendPasswordByTalk
+					this.share.sendPasswordByTalk = this.initialSendPasswordByTalk
 					break
 				}
 				case 'token': {
