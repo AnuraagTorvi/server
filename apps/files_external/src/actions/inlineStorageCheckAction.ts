@@ -56,7 +56,8 @@ export const action: IFileAction = {
 				throw new Error(config?.statusMessage || t('files_external', 'There was an error with this external storage.'))
 			}
 
-			span.remove()
+			// The storage is available, nothing to show
+			return null
 		} catch (error) {
 			// If axios failed or if something else prevented
 			// us from getting the config
