@@ -72,7 +72,7 @@ export function usePreviewImage(
 
 			// Etag to force refresh preview on change
 			const etag = source.attributes.etag || source.mtime?.getTime() || ''
-			url.searchParams.set('v', etag.slice(0, 6))
+			url.searchParams.set('v', String(etag))
 
 			// Handle cropping
 			url.searchParams.set('a', crop ? '0' : '1')
