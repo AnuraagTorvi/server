@@ -120,10 +120,21 @@ describe('userToFormData', () => {
 		expect(result.quota.id).toBe('none')
 	})
 
-	it('filters out groups that do not exist in allGroups', () => {
-		const user = { id: 'u1', groups: ['admin', 'nonexistent'], quota: {} }
+	it('keeps groups and subadmin groups that are not loaded in allGroups', () => {
+		const user = { id: 'u1', groups: ['admin', 'not-loaded'], subadmin: ['not-loaded'], quota: {} }
 		const result = userToFormData(user, allGroups, quotaOptions, serverLanguages)
-		expect(result.groups).toEqual([{ id: 'admin', name: 'Admin' }])
+		expect(result.groups).toEqual([
+			{ id: 'admin', name: 'Admin' },
+			{ id: 'not-loaded', name: 'not-loaded' },
+		])
+		expect(result.subadminGroups).toEqual([{ id: 'not-loaded', name: 'not-loaded' }])
+	})
+
+	it('keeps groups that are not loaded when another group is added', () => {
+		const user = { id: 'u1', groups: ['not-loaded-1', 'not-loaded-2'], quota: {} }
+		const initial = userToFormData(user, allGroups, quotaOptions, serverLanguages)
+		const current = { ...initial, groups: [...initial.groups, { id: 'admin', name: 'Admin' }] }
+		expect(diffPayload(initial, current).groups).toEqual(['admin', 'not-loaded-1', 'not-loaded-2'])
 	})
 })
 

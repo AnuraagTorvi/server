@@ -68,6 +68,19 @@ export function resolveLanguage(user, serverLanguages): LanguageOption {
 }
 
 /**
+ * Resolves group ids to group options. Groups are loaded lazily, so ids that
+ * are not in the store yet are kept with their id as name: the groups are
+ * saved as a complete list, and a missing id would remove the membership.
+ *
+ * @param ids Group ids
+ * @param allGroups Groups loaded in the store
+ * @return Group options, one for each id
+ */
+function resolveGroups(ids: string[], allGroups: IGroup[]): IGroup[] {
+	return ids.map((id) => allGroups.find((g) => g.id === id) ?? { id, name: id } as IGroup)
+}
+
+/**
  * Maps a user store object to the flat, API-aligned shape used by the form.
  * Keeps a clean separation between the store model (e.g. `user.displayLabel`,
  * `user.quota.quota`) and the form model (e.g. `displayName`, `quota`).
@@ -79,13 +92,8 @@ export function resolveLanguage(user, serverLanguages): LanguageOption {
  * @return Form-ready data object
  */
 export function userToFormData(user, allGroups, quotaOptions, serverLanguages) {
-	const groups = user.groups
-		.map((id) => allGroups.find((g) => g.id === id))
-		.filter(Boolean)
-
-	const subadminGroups = (user.subadmin ?? [])
-		.map((id) => allGroups.find((g) => g.id === id))
-		.filter(Boolean)
+	const groups = resolveGroups(user.groups ?? [], allGroups)
+	const subadminGroups = resolveGroups(user.subadmin ?? [], allGroups)
 
 	let quota
 	if (user.quota?.quota >= 0) {
