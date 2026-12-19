@@ -647,6 +647,9 @@ class Manager implements IManager {
 	protected function validateEvents(string $entity, array $events, IOperation $operation): void {
 		/** @psalm-taint-escape callable */
 		$entity = $entity;
+		if (!class_exists($entity) && !interface_exists($entity)) {
+			throw new \UnexpectedValueException($this->l->t('Entity %s does not exist', [$entity]));
+		}
 		$reflection = new \ReflectionClass($entity);
 		if ($entity !== IEntity::class && !in_array(IEntity::class, $reflection->getInterfaceNames(), true)) {
 			throw new \UnexpectedValueException($this->l->t('Entity %s is invalid', [$entity]));
@@ -690,6 +693,9 @@ class Manager implements IManager {
 
 		/** @psalm-taint-escape callable */
 		$class = $class;
+		if (!class_exists($class) && !interface_exists($class)) {
+			throw new \UnexpectedValueException($this->l->t('Operation %s does not exist', [$class]));
+		}
 		$reflection = new \ReflectionClass($class);
 		if ($class !== IOperation::class && !in_array(IOperation::class, $reflection->getInterfaceNames(), true)) {
 			throw new \UnexpectedValueException($this->l->t('Operation %s is invalid', [$class]) . join(', ', $reflection->getInterfaceNames()));
@@ -725,6 +731,9 @@ class Manager implements IManager {
 
 			/** @psalm-taint-escape callable */
 			$checkClass = $check['class'];
+			if (!class_exists($checkClass) && !interface_exists($checkClass)) {
+				throw new \UnexpectedValueException($this->l->t('Check %s does not exist', [$checkClass]));
+			}
 			$reflection = new \ReflectionClass($checkClass);
 			if ($checkClass !== ICheck::class && !in_array(ICheck::class, $reflection->getInterfaceNames(), true)) {
 				throw new \UnexpectedValueException($this->l->t('Check %s is invalid', [$class]));
