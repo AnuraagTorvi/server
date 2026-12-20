@@ -1882,6 +1882,14 @@ class CalDavBackend extends AbstractBackend implements SyncSupport, Subscription
 	}
 
 	/**
+	 * Returns the URI a calendar object had before it was moved to the trash bin,
+	 * reversing the "-deleted" suffix added in front of the extension, if any
+	 */
+	private function getUriBeforeTrash(string $uri): string {
+		return preg_replace('/-deleted(\.[^.]*)?$/', '$1', $uri) ?? $uri;
+	}
+
+	/**
 	 * @param mixed $objectData
 	 *
 	 * @throws Forbidden
@@ -1890,7 +1898,7 @@ class CalDavBackend extends AbstractBackend implements SyncSupport, Subscription
 		$this->cachedObjects = [];
 		$this->atomic(function () use ($objectData): void {
 			$id = (int)$objectData['id'];
-			$restoreUri = str_replace('-deleted.ics', '.ics', $objectData['uri']);
+			$restoreUri = $this->getUriBeforeTrash($objectData['uri']);
 			$targetObject = $this->getCalendarObject(
 				$objectData['calendarid'],
 				$restoreUri
@@ -3438,9 +3446,7 @@ class CalDavBackend extends AbstractBackend implements SyncSupport, Subscription
 					)
 				);
 			$resultDeleted = $qbDeleted->executeQuery();
-			$deletedUris = array_map(function (string $uri) {
-				return str_replace('-deleted.ics', '.ics', $uri);
-			}, $resultDeleted->fetchFirstColumn());
+			$deletedUris = array_map($this->getUriBeforeTrash(...), $resultDeleted->fetchFirstColumn());
 			$resultDeleted->closeCursor();
 			$this->addChanges($calendarId, $deletedUris, 3, $calendarType);
 		}, $this->db);

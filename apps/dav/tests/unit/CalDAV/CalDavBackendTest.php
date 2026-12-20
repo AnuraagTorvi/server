@@ -413,6 +413,41 @@ EOD;
 		$this->backend->createCalendarObject($calendarId, $trashbinUri, $calData);
 	}
 
+	public static function providerTrashbinUris(): array {
+		return [
+			'ics extension' => ['event.ics', 'event-deleted.ics'],
+			'other extension' => ['event.vcs', 'event-deleted.vcs'],
+			'no extension' => ['event', 'event-deleted'],
+		];
+	}
+
+	#[\PHPUnit\Framework\Attributes\DataProvider(methodName: 'providerTrashbinUris')]
+	public function testRestoreCalendarObjectRestoresOriginalUri(string $uri, string $trashbinUri): void {
+		$this->dispatcher->expects(self::any())->method('dispatchTyped');
+		$calendarId = $this->createTestCalendar();
+		$calData = <<<'EOD'
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:Nextcloud Calendar
+BEGIN:VEVENT
+UID:restore-uri
+DTSTAMP;VALUE=DATE-TIME:20130910T125139Z
+DTSTART;VALUE=DATE-TIME:20130912T130000Z
+DTEND;VALUE=DATE-TIME:20130912T140000Z
+END:VEVENT
+END:VCALENDAR
+EOD;
+		$this->backend->createCalendarObject($calendarId, $uri, $calData);
+		$this->backend->deleteCalendarObject($calendarId, $uri);
+		$trashedObject = $this->backend->getCalendarObject($calendarId, $trashbinUri);
+		$this->assertNotNull($trashedObject);
+
+		$this->backend->restoreCalendarObject($trashedObject);
+
+		$this->assertNull($this->backend->getCalendarObject($calendarId, $trashbinUri));
+		$this->assertNotNull($this->backend->getCalendarObject($calendarId, $uri));
+	}
+
 	public function testMoveCalendarObjectToCollectionWithSameUID(): void {
 		$this->dispatcher->expects(self::any())->method('dispatchTyped');
 
@@ -2323,6 +2358,22 @@ EOD;
 		self::assertEquals([], $changesAfter['added']);
 		self::assertEqualsCanonicalizing([$uri1, $uri3], $changesAfter['modified']);
 		self::assertEquals([$uri2], $changesAfter['deleted']);
+	}
+
+	public function testRestoreChangesForTrashedObjectWithoutExtension(): void {
+		$calendarId = $this->createTestCalendar();
+		$uri = $this->createEvent($calendarId);
+		$changesBefore = $this->backend->getChangesForCalendar($calendarId, null, 1);
+		$this->backend->deleteCalendarObject($calendarId, $uri);
+		$deleteChanges = $this->db->getQueryBuilder();
+		$deleteChanges->delete('calendarchanges')
+			->where($deleteChanges->expr()->eq('calendarid', $deleteChanges->createNamedParameter($calendarId)));
+		$deleteChanges->executeStatement();
+
+		$this->backend->restoreChanges($calendarId);
+
+		$changesAfter = $this->backend->getChangesForCalendar($calendarId, $changesBefore['syncToken'], 1);
+		self::assertEquals([$uri], $changesAfter['deleted']);
 	}
 
 	public function testSearchWithLimitAndTimeRange(): void {
