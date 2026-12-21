@@ -1076,4 +1076,33 @@ class ManagerTest extends TestCase {
 		$this->expectExceptionMessage('Check OCP\WorkflowEngine\ICheck is invalid');
 		$this->manager->validateOperation(IOperation::class, 'test', [$check], 'operationData', $this->buildScope('jackie'), IEntity::class, ['MyEvent']);
 	}
+
+	public static function dataValidateOperationUnknownClass(): array {
+		return [
+			'operation' => ['OCA\\Unknown\\Operation', IEntity::class, ICheck::class, 'Operation OCA\\Unknown\\Operation does not exist'],
+			'entity' => [IOperation::class, 'OCA\\Unknown\\Entity', ICheck::class, 'Entity OCA\\Unknown\\Entity does not exist'],
+			'check' => [IOperation::class, IEntity::class, 'OCA\\Unknown\\Check', 'Check OCA\\Unknown\\Check does not exist'],
+		];
+	}
+
+	#[DataProvider(methodName: 'dataValidateOperationUnknownClass')]
+	public function testValidateOperationUnknownClass(string $operation, string $entity, string $checkClass, string $message): void {
+		$check = ['class' => $checkClass, 'operator' => 'is', 'value' => 'admin'];
+
+		$operationMock = $this->createMock(IOperation::class);
+		$operationMock->method('isAvailableForScope')->willReturn(true);
+		$eventMock = $this->createMock(IEntityEvent::class);
+		$eventMock->method('getEventName')->willReturn('MyEvent');
+		$entityMock = $this->createMock(IEntity::class);
+		$entityMock->method('getEvents')->willReturn([$eventMock]);
+		$this->container->method('get')
+			->willReturnCallback(fn (string $class) => match ($class) {
+				IOperation::class => $operationMock,
+				IEntity::class => $entityMock,
+			});
+
+		$this->expectException(\UnexpectedValueException::class);
+		$this->expectExceptionMessage($message);
+		$this->manager->validateOperation($operation, 'test', [$check], 'operationData', $this->buildScope(), $entity, ['MyEvent']);
+	}
 }
