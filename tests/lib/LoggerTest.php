@@ -250,6 +250,80 @@ class LoggerTest extends TestCase implements IWriter {
 		$logFile->error('Transferred value: {params}', ['params' => ['id' => 42]]);
 	}
 
+	private function tryLoginWithPassword(string $user, string $password): void {
+		throw new \Exception('test');
+	}
+
+	private function createExceptionWithSensitiveArgs(string $user, string $password): \Exception {
+		try {
+			$this->tryLoginWithPassword($user, $password);
+		} catch (\Exception $e) {
+			return $e;
+		}
+		$this->fail('Expected exception');
+	}
+
+	private function assertRedacted(array $entry, string $password): void {
+		$encoded = json_encode($entry);
+		$this->assertStringNotContainsString($password, $encoded);
+		$this->assertStringContainsString('*** sensitive parameters replaced ***', $encoded);
+	}
+
+	public function testThrowableUnderOtherContextKeyIsRedacted(): void {
+		$this->mockDefaultLogLevel();
+		$e = $this->createExceptionWithSensitiveArgs('my-user', 'MySuperSecretPassword');
+		/** @var IWriter&MockObject */
+		$writerMock = $this->createMock(IWriter::class);
+		$logFile = new Log($writerMock, $this->config);
+		$entry = null;
+		$writerMock->expects($this->once())->method('write')
+			->willReturnCallback(function (string $app, $message) use (&$entry): void {
+				$entry = $message;
+			});
+
+		$logFile->error('Something failed', ['e' => $e]);
+
+		$this->assertIsArray($entry);
+		$this->assertRedacted($entry, 'MySuperSecretPassword');
+		$this->assertStringContainsString('"Exception":"Exception"', $entry['e']);
+	}
+
+	public function testThrowableInLogDataIsRedacted(): void {
+		$this->mockDefaultLogLevel();
+		$e = $this->createExceptionWithSensitiveArgs('my-user', 'MySuperSecretPassword');
+		/** @var IWriter&MockObject */
+		$writerMock = $this->createMock(IWriter::class);
+		$logFile = new Log($writerMock, $this->config);
+		$entry = null;
+		$writerMock->expects($this->once())->method('write')
+			->willReturnCallback(function (string $app, $message) use (&$entry): void {
+				$entry = $message;
+			});
+
+		$logFile->logData('Something failed', ['error' => $e]);
+
+		$this->assertIsString($entry);
+		$this->assertRedacted(json_decode($entry, true), 'MySuperSecretPassword');
+	}
+
+	public function testAdditionalThrowableInLogExceptionIsRedacted(): void {
+		$this->mockDefaultLogLevel();
+		$previous = $this->createExceptionWithSensitiveArgs('my-user', 'MySuperSecretPassword');
+		/** @var IWriter&MockObject */
+		$writerMock = $this->createMock(IWriter::class);
+		$logFile = new Log($writerMock, $this->config);
+		$entry = null;
+		$writerMock->expects($this->once())->method('write')
+			->willReturnCallback(function (string $app, $message) use (&$entry): void {
+				$entry = $message;
+			});
+
+		$logFile->logException(new \RuntimeException('outer'), ['cause' => $previous]);
+
+		$this->assertIsString($entry);
+		$this->assertRedacted(json_decode($entry, true), 'MySuperSecretPassword');
+	}
+
 	private function getLogs(): array {
 		return $this->logs;
 	}

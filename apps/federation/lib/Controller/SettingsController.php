@@ -78,7 +78,7 @@ class SettingsController extends OCSController {
 			$this->trustedServers->removeServer($id);
 			return new DataResponse(['id' => $id]);
 		} catch (\Exception $e) {
-			$this->logger->error($e->getMessage(), ['e' => $e]);
+			$this->logger->error($e->getMessage(), ['exception' => $e]);
 			throw new OCSException($this->l->t('Could not remove server'), Http::STATUS_INTERNAL_SERVER_ERROR);
 		}
 	}

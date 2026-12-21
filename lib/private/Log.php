@@ -165,7 +165,7 @@ class Log implements ILogger, IDataLogger {
 			return; // no crash reporter, no listeners, we can stop for lower log level
 		}
 
-		$context = $this->normalizeContext($context, $message);
+		$context = $this->normalizeContext($this->serializeThrowables($context), $message);
 
 		$app = $context['app'] ?? 'no app in context';
 		$entry = $this->interpolateMessage($context, $message);
@@ -349,7 +349,7 @@ class Log implements ILogger, IDataLogger {
 
 		unset($context['exception']);
 
-		$context = array_map($this->normalizer->format(...), $context);
+		$context = array_map($this->normalizer->format(...), $this->serializeThrowables($context, $serializer));
 		$data = $context;
 		unset($data['app'], $data['level']);
 
@@ -384,7 +384,7 @@ class Log implements ILogger, IDataLogger {
 
 		try {
 			if ($level >= $minLevel) {
-				$data = array_map($this->normalizer->format(...), $data);
+				$data = array_map($this->normalizer->format(...), $this->serializeThrowables($data));
 				$data['message'] = $message;
 				if (!$this->logger instanceof IFileBased) {
 					$data = json_encode($data, JSON_PARTIAL_OUTPUT_ON_ERROR | JSON_UNESCAPED_SLASHES);
@@ -435,6 +435,25 @@ class Log implements ILogger, IDataLogger {
 			}
 		}
 		return array_merge(array_diff_key($context, $usedContextKeys), [$messageKey => strtr($message, $replace)]);
+	}
+
+	/**
+	 * Serializes throwables in the context with the ExceptionSerializer, so that
+	 * sensitive parameters in their traces are redacted under any context key
+	 */
+	private function serializeThrowables(array $context, ?ExceptionSerializer $serializer = null): array {
+		foreach ($context as $key => $value) {
+			if (!$value instanceof Throwable) {
+				continue;
+			}
+			try {
+				$serializer ??= $this->getSerializer();
+				$context[$key] = $serializer->serializeException($value);
+			} catch (Throwable) {
+				$context[$key] = get_class($value) . ': ' . $value->getMessage();
+			}
+		}
+		return $context;
 	}
 
 	/**
